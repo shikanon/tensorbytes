@@ -1,0 +1,334 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f8faf8;
+  color: #152c26;
+  font:
+    15px/1.6 system-ui,
+    sans-serif;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #dfe6e2;
+}
+header div,
+main {
+  width: min(1152px, 92%);
+  margin: auto;
+}
+header div,
+nav,
+strong,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header div {
+  height: 76px;
+  justify-content: space-between;
+}
+strong {
+  font-size: 23px;
+  letter-spacing: -1px;
+  gap: 8px;
+}
+button,
+input,
+select,
+textarea {
+  background: white;
+  color: inherit;
+  border: 1px solid #dae3df;
+  border-radius: 8px;
+  font: inherit;
+  padding: 9px 15px;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:hover,
+.on {
+  background: #e3f6ed;
+  color: #006744;
+}
+nav button {
+  border: none;
+  font-weight: 550;
+  color: #586760;
+}
+#account,
+.green {
+  background: #103e32;
+  color: white;
+  border: none;
+}
+#account:hover,
+.green:hover {
+  background: #096849;
+}
+#hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(115deg, #073d31, #075640);
+  border-radius: 18px;
+  color: white;
+  margin: 32px 0;
+  padding: 36px 42px;
+}
+canvas {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 49%;
+  z-index: -1;
+}
+small {
+  font-size: 13px;
+  color: #8ef4bf;
+  letter-spacing: 1px;
+}
+h1 {
+  font-size: 44px;
+  margin: 9px 0;
+  letter-spacing: 1px;
+}
+p {
+  color: #64766f;
+  margin: 6px 0 18px;
+}
+#hero p {
+  color: #d4e9df;
+  margin: 0;
+}
+.row {
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+h2 {
+  margin: 0 auto 0 0;
+  font-size: 23px;
+}
+.box,
+article,
+dialog {
+  border: 1px solid #dfe7e2;
+  background: white;
+  border-radius: 15px;
+  padding: 24px;
+}
+.box {
+  overflow: auto;
+  padding: 0;
+  margin-bottom: 18px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 14px;
+}
+td,
+th {
+  padding: 16px 21px;
+  border-bottom: 1px solid #edf1ee;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  background: #f1f5f2;
+  color: #576b62;
+  font-size: 13px;
+}
+tr:last-child td {
+  border: 0;
+}
+tbody tr:hover {
+  background: #f8fcfa;
+}
+b {
+  font-size: 16px;
+}
+i {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #142c26;
+  color: white;
+  border-radius: 10px;
+  font: bold 18px system-ui;
+  margin-right: 12px;
+}
+tr:nth-child(2) i,
+tr:nth-child(3) i {
+  background: #3567df;
+}
+tr:nth-child(4) i {
+  background: #734feb;
+}
+tr:nth-child(5) i {
+  background: #c36b44;
+}
+em,
+td button {
+  background: #e4f7ef;
+  color: #007452;
+  font: 500 13px system-ui;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+}
+.alt {
+  background: #f1efff;
+  color: #6452a6;
+}
+td button {
+  padding: 8px 13px;
+}
+td button:hover {
+  background: #bee9d4;
+}
+article {
+  margin: 32px 0;
+}
+textarea,
+pre,
+dialog input {
+  display: block;
+  width: 100%;
+  margin: 15px 0;
+}
+textarea {
+  min-height: 120px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f2f6f3;
+  padding: 22px;
+  border-radius: 9px;
+  line-height: 1.8;
+}
+dialog {
+  width: min(440px, 95%);
+}
+dialog::backdrop {
+  background: #102f2866;
+}
+#err {
+  color: #a53522;
+}
+button:disabled {
+  opacity: 0.5;
+}
+main {
+  padding-bottom: 50px;
+}
+@media (max-width: 800px) {
+  header div {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 12px 0;
+    gap: 8px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  nav button {
+    padding: 8px 4px;
+    font-size: 14px;
+  }
+  #hero {
+    margin: 18px 0;
+    padding: 24px;
+  }
+  canvas {
+    opacity: 0.35;
+  }
+  h1 {
+    font-size: 30px;
+  }
+  #hero p {
+    font-size: 13px;
+  }
+  .row {
+    gap: 8px;
+  }
+  .row h2 {
+    width: 100%;
+  }
+  input,
+  select {
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px;
+  }
+  .row input {
+    width: 100%;
+  }
+  td,
+  th {
+    padding: 13px;
+  }
+  article {
+    padding: 15px;
+  }
+}
+@media (max-width: 800px) {
+  #list table,
+  #list tbody {
+    display: block;
+  }
+  #list thead {
+    display: none;
+  }
+  #list tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid #dae3df;
+  }
+  #list td {
+    border: none;
+    padding: 5px 0;
+  }
+  #list td:first-child {
+    grid-column: span 3;
+  }
+  #list td:nth-child(2) {
+    grid-row: 3;
+  }
+  #list td:last-child {
+    grid-row: 3;
+    grid-column: 3;
+    text-align: right;
+  }
+  #list td:nth-child(3):before,
+  #list td:nth-child(4):before,
+  #list td:nth-child(5):before {
+    display: block;
+    font-size: 12px;
+    color: #60776f;
+    content: "输入价";
+  }
+  #list td:nth-child(4):before {
+    content: "输出价";
+  }
+  #list td:nth-child(5):before {
+    content: "P95 耗时";
+  }
+  #list td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

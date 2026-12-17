@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>TensorBytes · 模型市场</title
+  ><link rel="stylesheet" href="/style.css" />
+  <header>
+    <div>
+      <strong
+        ><svg width="31" height="31" viewBox="0 0 32 32">
+          <path
+            fill="#00845b"
+            d="M1 3h30l-4 7H5zm5 10h20l-4 7H10zm5 10h10l-5 8z"
+          /></svg
+        >TensorBytes</strong
+      >
+      <nav>
+        <button data-tab="market" class="on">模型市场</button
+        ><button data-tab="lab">在线体验</button
+        ><button data-tab="test">模型验真</button
+        ><button data-tab="docs">API 接入</button>
+      </nav>
+      <button id="account">控制台 ↗</button>
+    </div>
+  </header>
+  <main>
+    <section id="hero">
+      <canvas></canvas><small id="mode"></small>
+      <h1>好模型，明白价。</h1>
+      <p>按渠道比较价格和延迟，用同一套测试验证模型表现。</p>
+    </section>
+    <div id="view">正在加载渠道…</div>
+  </main>
+  <dialog>
+    <form>
+      <h2>连接控制台</h2>
+      <p>使用平台密钥进入对应角色的工作台，仅在当前页面内存中使用。</p>
+      <input type="password" required placeholder="tb_…" autocomplete="off" />
+      <p id="err"></p>
+      <button type="button" id="cancel">取消</button>
+      <button class="green">连接</button>
+    </form>
+  </dialog>
+  <script type="module" src="/app.js"></script>
+</html>
