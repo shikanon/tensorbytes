@@ -92,3 +92,111 @@ test("MCP catalog does not expose provider configuration", async (t) => {
   assert.match(value, /abc/);
   assert.doesNotMatch(value, /fixture|unit.example|TEST_PROVIDER/);
 });
+
+async function listen(t, server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  return (path, b, auth = false) =>
+    fetch("http://127.0.0.1:" + server.address().port + "/api/v1/" + path, {
+      method: b ? "POST" : "GET",
+      headers: auth ? { "x-api-key": users[0].key } : {},
+      body: JSON.stringify(b),
+    });
+}
+test("local catalog covers each output and supports combined filters", async (t) => {
+  const call = await listen(t, app());
+  const { data } = await (await call("models")).json();
+  assert.equal(data.length, 26);
+  const subset = await (
+    await call("models?type=image&country=US&vendor=OpenAI")
+  ).json();
+  assert.deepEqual(
+    subset.data.map((x) => x.name),
+    ["GPT Image 2.6"],
+  );
+  for (const r of data) {
+    const res = await call(r.type, {
+      model: r.id,
+      input: "test",
+      choices: ["A", "B"],
+    });
+    const body = await res.json();
+    assert.equal(body.type, r.type);
+    assert.equal(body.local, true);
+    assert.ok(body.output);
+  }
+  assert.equal(
+    (await call("image", { model: "suno", input: "test" })).status,
+    400,
+  );
+  assert.equal(
+    (await call("decision", { model: "tensorbytes-choice", input: "test" }))
+      .status,
+    400,
+  );
+});
+test("native local paths return protocol-specific payloads", async (t) => {
+  const call = await listen(t, app());
+  const b = { messages: [{ role: "user", content: "hello" }] };
+  assert.match(
+    (await (await call("messages", { ...b, model: "claude-opus-5.5" })).json())
+      .content[0].text,
+    /hello/,
+  );
+  assert.match(
+    (
+      await (
+        await call("chat/completions", { ...b, model: "gpt-6.3-astra" })
+      ).json()
+    ).choices[0].message.content,
+    /hello/,
+  );
+  assert.equal(
+    (
+      await call("audio/speech", { input: "hello", model: "seed-tts-3.0" })
+    ).headers.get("content-type"),
+    "audio/wav",
+  );
+});
+test("authenticated adapter forwards input and wraps media", async (t) => {
+  const formats = ["image", "speech", "video", "music", "decision", "messages"];
+  const mapped = formats.map((id) => ({ ...routes[0], id, api: [id] }));
+  const call = await listen(
+    t,
+    app({ users, routes: mapped }, ":memory:", async (url, options) => {
+      const b = JSON.parse(options.body);
+      assert.equal(b.model, "real");
+      assert.equal(b.messages?.[0]?.content ?? b.input ?? b.prompt, "hello");
+      if (url.endsWith("/speech"))
+        return new Response("audio", {
+          headers: { "Content-Type": "audio/mpeg" },
+        });
+      if (url.endsWith("/messages"))
+        return Response.json({ content: [{ text: "ok" }] });
+      return Response.json({ url: "https://unit.example/file" });
+    }),
+  );
+  assert.equal((await call("models")).status, 401);
+  for (const [model, type] of Object.entries({
+    speech: "audio",
+    music: "audio",
+    video: "video",
+    image: "image",
+    decision: "decision",
+    messages: "text",
+  })) {
+    const v = await (
+      await call(type, { model, input: "hello", choices: ["1", "2"] }, true)
+    ).json();
+    assert.equal(v.local, false);
+    assert.equal(
+      v.output.url ?? v.output,
+      model === "speech"
+        ? "data:audio/mpeg;base64,YXVkaW8="
+        : model === "messages"
+          ? "ok"
+          : "https://unit.example/file",
+    );
+  }
+});

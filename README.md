@@ -4,7 +4,7 @@
 
 TensorBytes 是一个面向开发者和 Agent 的大模型交易平台原型。相同模型可以有多条报价，调用时明确选择渠道，网关不会静默替换供应商。当前实现覆盖选购、试用、调用、估算费用与运营管理，尚未开放资金交易。
 
-![模型市场演示，所有报价及延迟均为示例](docs/market.png)
+![模型市场与厂商筛选](docs/market.png)
 
 ## 本地运行
 
@@ -25,10 +25,33 @@ npm start
 | operator | 另可查看全平台最近调用与渠道表现 |
 | admin | 另可查看账号列表、暂停或恢复真实渠道 |
 
+## 按输出类型调用
+
+参考 [OpenRouter Quickstart](https://openrouter.ai/docs/quickstart) 的客户端接入方式。OpenAI SDK 的 base_url 设为 http://127.0.0.1:8787/api/v1，Anthropic SDK 的 base_url 设为 http://127.0.0.1:8787/api。兼容路径同时接受 /v1 和 /api/v1 前缀，使用 Bearer 平台密钥或 x-api-key。不同协议按渠道选择，不自动跨协议翻译。
+
+配置为空时，以下请求可以直接运行。此时只开放本地模型测试调用，控制台与 MCP 仍需平台密钥。
+
+```sh
+curl 'http://127.0.0.1:8787/api/v1/models?type=image&country=US&vendor=OpenAI'
+curl http://127.0.0.1:8787/api/v1/text -H 'Content-Type: application/json' -d '{"model":"gpt-6.3-astra","input":"你好"}'
+```
+
+| TensorBytes POST | 兼容或适配入口 | input 内容 | 输出 |
+| --- | --- | --- | --- |
+| /api/v1/text | chat/completions、responses、messages | 单轮文本 | 字符串 |
+| /api/v1/image | images/generations | 画面描述 | 首张图片 URL 或 data URL |
+| /api/v1/video | videos | 镜头描述 | 视频 URL 或任务对象 |
+| /api/v1/audio | audio/speech、audio/music | 朗读文本或音乐提示 | 音频 URL 或 data URL |
+| /api/v1/decision | decisions | 目标和独立的 choices 字段 | 选择结果与理由 |
+
+统一请求使用 model、input 和可选的 options 对象。决策额外传 choices 字符串数组，至少两项。响应包含 type、model、local、output，若有上游信息则附带 reported_model 和 usage。多轮对话、工具和 SSE 通过原生文本协议调用。原生语音入口支持二进制返回。视频、音乐和决策采用 JSON 适配约定，异步任务仅返回提交结果，未实现轮询。非文本费用暂不自动核算。
+
+本地目录里的型号为产品展示名称，未认证厂商可用性。国家按开发厂商归属分类，非数据驻留地。测试接口只回显文本、返回固定图片、波形短片、测试音或旋律。TensorBytes Choice 是本地决策规则，固定选择首项。本地请求不评分、不计费、不写入线上渠道指标。媒体相对地址以服务根地址解析。
+
 ## 接入真实渠道
 
-1. 从 routes.example.json 中选择所需条目，放进 config.json 的 routes 数组。空数组进入演示模式，体验与抽测均不发送推理请求。
-2. 核对供应商实际可用的模型 ID、API 前缀、协议和报价。模板仅说明配置格式，示例不代表最新价格或模型可用性。下游需替换占位域名，使用独立密钥。只配置可信 HTTPS 地址，密钥和请求数据将发往该地址。
+1. 从 routes.example.json 中选择所需条目，放进 config.json 的 routes 数组。空数组进入本地测试模式，体验与抽测均不发送推理请求。
+2. 核对供应商实际可用的模型 ID、API 前缀、协议和报价。api 数组的第一项决定统一接口所用协议，同一渠道只允许一种输出类型。vendor 填开发厂商，country 使用 CN 或 US。模板仅说明配置格式，示例不代表最新价格或模型可用性。下游需替换占位域名和模型 ID，并确保服务端支持表中对应的 JSON 路径，使用独立密钥。只配置可信 HTTPS 地址，密钥和请求数据将发往该地址。
 3. 通过运行环境设置 env 对应的上游密钥并重启。不要把密钥写进示例文件。渠道 ID 是稳定的账单标识，切换供应商时请新建 ID。
 4. 将用户平台密钥放入客户端环境变量 TB_KEY。下面以启用 gpt-direct 为例，第二条请求可能产生费用。
 

@@ -4,13 +4,18 @@ import { DatabaseSync } from "node:sqlite";
 import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 const read = (p) => JSON.parse(readFileSync(p));
-const paths = {
-  chat: "/v1/chat/completions",
-  responses: "/v1/responses",
-  messages: "/v1/messages",
-};
+import {
+  paths,
+  types,
+  typeOf,
+  localRoutes,
+  units,
+  adapt,
+  mock,
+  normalize,
+} from "./modalities.js";
 const examples = read("routes.example.json");
-const direct = new Set(examples.slice(0, -1).map((r) => r.base));
+const direct = new Set(examples.slice(0, 5).map((r) => r.base));
 const probes = [
   ["仅输出 173 + 269 的结果", "442"],
   ["Reverse the ASCII string b7F9q. Reply only with the result.", "q9F7b"],
@@ -27,12 +32,12 @@ export function app(
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS calls(uid TEXT,rid TEXT,at INTEGER,code INTEGER,ms INTEGER,first INTEGER,tin INTEGER,tout INTEGER,cost INTEGER);
- CREATE INDEX IF NOT EXISTS history ON calls(uid,at);
+ CREATE INDEX IF NOT EXISTS per_route ON calls(rid); CREATE INDEX IF NOT EXISTS history ON calls(uid,at);
  CREATE TABLE IF NOT EXISTS disabled(id TEXT PRIMARY KEY);`);
   const paused = (id) =>
     !!db.prepare("SELECT id FROM disabled WHERE id=?").get(id);
-  const demo = !routes.length;
-  if (demo) routes = examples;
+  const local = !routes.length;
+  if (local) routes = localRoutes;
   const keys = new Map();
   for (const u of users) {
     if (
@@ -57,15 +62,18 @@ export function app(
       url.hash ||
       url.username ||
       url.password ||
-      !/^[-\w.]+$/.test(r.id) ||
+      !/^[-\w.]+(\/[-\w.]+)?$/.test(r.id) ||
       !r.model ||
+      !r.vendor ||
+      !Array.isArray(r.api) ||
+      !r.api.every((a) => typeOf(a) === typeOf(r.api[0])) ||
       !r.api?.length ||
       !r.api.every((a) => Object.hasOwn(paths, a)) ||
       ![r.input, r.output].every((v) => Number.isFinite(v) && v >= 0)
     )
       throw Error("Invalid route");
   }
-  const available = (r) => !demo && !!process.env[r.env] && !paused(r.id);
+  const available = (r) => (local || !!process.env[r.env]) && !paused(r.id);
   function catalog() {
     return routes.map(({ id, model, vendor, input, output, api, base }, i) => {
       const logs = db
@@ -80,7 +88,21 @@ export function app(
           .sort((a, b) => a - b);
         return a[Math.ceil(a.length * 0.95) - 1] ?? null;
       };
+      const type = typeOf(api[0]);
+      const country =
+        routes[i].country ??
+        {
+          OpenAI: "US",
+          Anthropic: "US",
+          Google: "US",
+          DeepSeek: "CN",
+          Alibaba: "CN",
+        }[vendor] ??
+        "unknown";
       return {
+        type,
+        country,
+        unit: units[type] ?? units[api[0]],
         id,
         model,
         vendor,
@@ -91,17 +113,24 @@ export function app(
         ready: available(routes[i]),
         paused: paused(id),
         n: logs.length,
-        p95: demo ? [420, 198, 277, 223, 581, 342][i] : p95("ms"),
+        p95: p95("ms"),
         first: p95("first"),
       };
     });
   }
   const active = new Map();
   return createServer(async (req, res) => {
-    const path = req.url.split("?")[0];
+    const url = new URL(req.url, "http://localhost");
+    const path = url.pathname.replace(/^\/api\/v1\//, "/v1/");
+    const filtered = () =>
+      catalog().filter((r) =>
+        ["type", "country", "vendor"].every(
+          (k) => !url.searchParams.has(k) || r[k] === url.searchParams.get(k),
+        ),
+      );
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'self'; media-src 'self' blob: data: https:; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'none'",
     );
     res.setHeader("Cache-Control", "no-store");
     const json = (v, s = 200) => {
@@ -114,12 +143,16 @@ export function app(
     try {
       if (
         req.method === "GET" &&
-        ["/", "/app.js", "/style.css"].includes(path)
+        ["/", "/app.js", "/style.css", "/wave.webm", "/landscape.svg"].includes(
+          path,
+        )
       ) {
         res.setHeader(
           "Content-Type",
           {
             "/": "text/html",
+            "/wave.webm": "video/webm",
+            "/landscape.svg": "image/svg+xml",
             "/app.js": "text/javascript",
             "/style.css": "text/css",
           }[path] + "; charset=utf-8",
@@ -128,18 +161,35 @@ export function app(
           readFileSync("public" + (path === "/" ? "/index.html" : path)),
         );
       }
-      if (path === "/catalog") return json({ demo, routes: catalog(), probes });
-      const u = keys.get(
-        req.headers.authorization?.replace(/^Bearer /, "") ||
-          req.headers["x-api-key"],
-      );
+      if (path === "/catalog")
+        return json({ local, routes: filtered(), probes, paths });
+      const u =
+        local &&
+        !req.headers.authorization &&
+        !req.headers["x-api-key"] &&
+        path.startsWith("/v1/")
+          ? { id: "local-guest", role: "user" }
+          : keys.get(
+              req.headers.authorization?.replace(/^Bearer /, "") ||
+                req.headers["x-api-key"],
+            );
       if (!u) fail(401, "需要有效的平台密钥");
       if (path === "/v1/models")
         return json({
           object: "list",
-          data: routes
-            .filter(available)
-            .map((r) => ({ id: r.id, object: "model", owned_by: r.vendor })),
+          local,
+          data: filtered()
+            .filter((r) => r.ready)
+            .map((r) => ({
+              id: r.id,
+              object: "model",
+              owned_by: r.vendor,
+              name: r.model,
+              country: r.country,
+              type: r.type,
+              api: r.api,
+              unit: r.unit,
+            })),
         });
       if (path === "/account") {
         const own = u.role === "user";
@@ -177,7 +227,7 @@ export function app(
       if (path === "/admin/route") {
         if (u.role !== "admin") fail(403, "仅超级管理员可操作");
         if (
-          demo ||
+          local ||
           !routes.some((r) => r.id === b.id) ||
           typeof b.pause !== "boolean"
         )
@@ -208,7 +258,7 @@ export function app(
               {
                 name: "compare_models",
                 description:
-                  "List prices per million tokens in CNY and latency in ms",
+                  "List models, vendors, output units, prices in CNY and latency in ms",
                 inputSchema: { type: "object", properties: {} },
               },
             ],
@@ -218,7 +268,7 @@ export function app(
             content: [
               {
                 type: "text",
-                text: JSON.stringify({ demo, routes: catalog() }),
+                text: JSON.stringify({ local, routes: catalog() }),
               },
             ],
           });
@@ -228,11 +278,55 @@ export function app(
           error: { code: -32601, message: "Unknown method or tool" },
         });
       }
-      const api = Object.keys(paths).find((k) => paths[k] === path);
-      if (!api) fail(404, "Unknown API");
+      const type = Object.keys(types).find((t) => path === "/v1/" + t);
       const r = routes.find((r) => r.id === b.model);
-      if (!r || !available(r) || !r.api.includes(api))
+      const api = type
+        ? r?.api[0]
+        : Object.keys(paths).find((k) => paths[k] === path);
+      if (
+        !api ||
+        !r ||
+        !available(r) ||
+        !r.api.includes(api) ||
+        (type && typeOf(api) !== type)
+      )
         fail(400, "渠道不可用或协议不匹配");
+      if (type) {
+        b = adapt(type, b, r);
+        if (!b) fail(400, "请检查 input、options 或 choices");
+      }
+      if (
+        api === "decision" &&
+        (!Array.isArray(b.choices) || b.choices.length < 2)
+      )
+        fail(400, "需要候选项");
+      if (b.stream && (local || !types.text.includes(api)))
+        fail(400, "此路径不支持流式请求");
+      function respond(out) {
+        if (Buffer.isBuffer(out)) {
+          if (!type) {
+            res.writeHead(200, { "Content-Type": "audio/wav" });
+            return res.end(out);
+          }
+          out = { url: "data:audio/wav;base64," + out.toString("base64") };
+        }
+        return json(
+          type
+            ? {
+                type,
+                model: r.id,
+                local,
+                reported_model: out.model,
+                output: normalize(type, out),
+                usage: out.usage,
+              }
+            : out,
+        );
+      }
+      if (local) {
+        res.setHeader("X-TensorBytes-Source", "local");
+        return respond(mock(api, b, r));
+      }
       if ((active.get(u.id) || 0) >= 8) fail(429, "并发超限");
       active.set(u.id, (active.get(u.id) || 0) + 1);
       release = () => active.set(u.id, active.get(u.id) - 1);
@@ -244,7 +338,7 @@ export function app(
         tout = null;
       try {
         const secret = process.env[r.env];
-        const upstream = await transport(r.base + path.slice(3), {
+        const upstream = await transport(r.base + paths[api].slice(3), {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.any([
@@ -259,14 +353,27 @@ export function app(
           },
           body: JSON.stringify({ ...b, model: r.model }),
         });
-        if (upstream.status !== 200) {
+        if (!upstream.ok) {
           code = upstream.status;
           await upstream.body?.cancel();
           fail(code >= 400 ? code : 502, "上游请求失败");
         }
-        if (b.stream) {
+        const mime = upstream.headers.get("content-type")?.split(";")[0] || "";
+        const audio =
+          typeOf(api) === "audio" &&
+          (mime.startsWith("audio/") || mime === "application/octet-stream");
+        if (audio && type) {
+          const bytes = Buffer.from(await upstream.arrayBuffer());
+          respond({
+            url:
+              "data:" +
+              (mime.startsWith("audio/") ? mime : "audio/mpeg") +
+              ";base64," +
+              bytes.toString("base64"),
+          });
+        } else if (b.stream || audio) {
           res.writeHead(200, {
-            "Content-Type": "text/event-stream",
+            "Content-Type": audio ? mime : "text/event-stream",
             "X-Accel-Buffering": "no",
           });
           for await (const chunk of upstream.body) {
@@ -284,7 +391,7 @@ export function app(
             tin = a;
             tout = z;
           }
-          json(out);
+          respond(out);
         }
         code = 200;
       } finally {
@@ -297,7 +404,9 @@ export function app(
           first,
           tin,
           tout,
-          tin === null ? null : Math.round(tin * r.input + tout * r.output),
+          tin === null || typeOf(api) !== "text"
+            ? null
+            : Math.round(tin * r.input + tout * r.output),
         );
       }
     } catch (e) {

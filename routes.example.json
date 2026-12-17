@@ -7,7 +7,8 @@
     "env": "OPENAI_KEY",
     "input": 1,
     "output": 4,
-    "api": ["chat", "responses"]
+    "api": ["chat", "responses"],
+    "country": "US"
   },
   {
     "id": "deepseek-direct",
@@ -17,7 +18,8 @@
     "env": "DEEPSEEK_KEY",
     "input": 2,
     "output": 8,
-    "api": ["chat"]
+    "api": ["chat"],
+    "country": "CN"
   },
   {
     "id": "gemini-direct",
@@ -27,7 +29,8 @@
     "env": "GEMINI_KEY",
     "input": 3,
     "output": 20,
-    "api": ["chat"]
+    "api": ["chat"],
+    "country": "US"
   },
   {
     "id": "qwen-direct",
@@ -37,7 +40,8 @@
     "env": "DASHSCOPE_KEY",
     "input": 1,
     "output": 3,
-    "api": ["chat"]
+    "api": ["chat"],
+    "country": "CN"
   },
   {
     "id": "claude-direct",
@@ -47,16 +51,73 @@
     "env": "ANTHROPIC_KEY",
     "input": 22,
     "output": 110,
-    "api": ["messages"]
+    "api": ["messages"],
+    "country": "US"
   },
   {
     "id": "gpt-partner",
     "model": "gpt-4o-mini",
-    "vendor": "Partner",
+    "vendor": "OpenAI",
     "base": "https://partner.example/v1",
     "env": "PARTNER_KEY",
     "input": 0.8,
     "output": 3,
-    "api": ["chat"]
+    "api": ["chat"],
+    "country": "US"
+  },
+  {
+    "id": "gpt-image",
+    "model": "REPLACE_WITH_UPSTREAM_ID",
+    "vendor": "OpenAI",
+    "country": "US",
+    "base": "https://partner.example/v1",
+    "env": "PARTNER_KEY",
+    "api": ["image"],
+    "input": 0,
+    "output": 0
+  },
+  {
+    "id": "seedance",
+    "model": "REPLACE_WITH_UPSTREAM_ID",
+    "vendor": "字节跳动",
+    "country": "CN",
+    "base": "https://partner.example/v1",
+    "env": "PARTNER_KEY",
+    "api": ["video"],
+    "input": 0,
+    "output": 0
+  },
+  {
+    "id": "seed-tts",
+    "model": "REPLACE_WITH_UPSTREAM_ID",
+    "vendor": "字节跳动",
+    "country": "CN",
+    "base": "https://partner.example/v1",
+    "env": "PARTNER_KEY",
+    "api": ["speech"],
+    "input": 0,
+    "output": 0
+  },
+  {
+    "id": "suno",
+    "model": "REPLACE_WITH_UPSTREAM_ID",
+    "vendor": "Suno",
+    "country": "US",
+    "base": "https://partner.example/v1",
+    "env": "PARTNER_KEY",
+    "api": ["music"],
+    "input": 0,
+    "output": 0
+  },
+  {
+    "id": "choice",
+    "model": "REPLACE_WITH_UPSTREAM_ID",
+    "vendor": "TensorBytes",
+    "country": "local",
+    "base": "https://partner.example/v1",
+    "env": "PARTNER_KEY",
+    "api": ["decision"],
+    "input": 0,
+    "output": 0
   }
 ]
